@@ -165,7 +165,7 @@ function whoCard(){
   const sel=h('select',{},h('option',{value:''},'Elige tu nombre…'),FRIENDS.map(f=>h('option',{value:f},f)));
   sel.addEventListener('change',async()=>{if(!sel.value)return;S.name=sel.value;try{localStorage.setItem('posada_name',S.name)}catch(e){}
     const v=await data.getVote(S.name);if(v){S.picks={...v.picks};S.sent=true}render()});
-  return h('div',{class:'card'},h('h3',{},'¿Quién eres?'),h('p',{class:'mut'},'Así no puedes votar por ti mismo ni quitar categorías por otro.'),sel);
+  return h('div',{class:'card'},h('h3',{},'¿Quién eres?'),h('p',{class:'mut'},'Así se guardan tus votos.'),sel);
 }
 
 function renderVote(){
@@ -174,12 +174,12 @@ function renderVote(){
   if(S.sent){
     app.appendChild(h('div',{class:'card'},h('h3',{},'¡Listo, '+S.name+'! 🎁'),h('p',{},'Tus votos quedaron guardados. Mientras llegan los demás puedes proponer categorías, nominar o quitar alguna.'),
       h('button',{class:'btn alt',onclick:()=>{S.sent=false;render()}},'Ver / cambiar mis votos')));
-    app.appendChild(proposeCard());const hc=hiddenCard();if(hc)app.appendChild(hc);return}
-  app.appendChild(proposeCard());
-  const cats=visible(),opts=FRIENDS.filter(f=>f!==S.name);
-  if(!cats.length)app.appendChild(h('div',{class:'card'},h('p',{class:'mut'},'Todavía no hay categorías. Propón la primera arriba 👆')));
+    const hc=hiddenCard();if(hc)app.appendChild(hc);app.appendChild(proposeCard());return}
+  const cats=visible(),opts=FRIENDS;
+  if(!cats.length)app.appendChild(h('div',{class:'card'},h('p',{class:'mut'},'Todavía no hay categorías. Propón la primera más abajo 👇')));
   cats.forEach(c=>app.appendChild(catCard(c,opts)));
   const hc2=hiddenCard();if(hc2)app.appendChild(hc2);
+  app.appendChild(proposeCard());
   const done=cats.filter(c=>S.picks[c.id]&&label(c,S.picks[c.id])!=null).length,tot=cats.length;
   const btn=h('button',{class:'btn',style:'margin-top:8px',onclick:async()=>{
     btn.disabled=true;
