@@ -172,8 +172,9 @@ function renderVote(){
   if(!S.name||!FRIENDS.includes(S.name)){app.appendChild(whoCard());return}
   app.appendChild(h('p',{class:'mut'},'Votando como '+S.name+' · ',h('a',{href:'#',onclick:e=>{e.preventDefault();S.name='';S.picks={};S.sent=false;try{localStorage.removeItem('posada_name')}catch(x){}render()}},'no soy yo')));
   if(S.sent){
-    app.appendChild(h('div',{class:'card'},h('h3',{},'¡Listo, '+S.name+'! 🎁'),h('p',{},'Tus votos quedaron guardados. Mientras llegan los demás puedes proponer categorías, nominar o quitar alguna.'),
-      h('button',{class:'btn alt',onclick:()=>{S.sent=false;render()}},'Ver / cambiar mis votos')));
+    const pend=visible().filter(c=>!(S.picks[c.id]&&label(c,S.picks[c.id])!=null)).length;
+    app.appendChild(h('div',{class:'card'},h('h3',{},pend?'¡Casi, '+S.name+'!':'¡Listo, '+S.name+'! 🎁'),h('p',{},pend?'Tus votos están guardados, pero hay '+pend+(pend===1?' categoría':' categorías')+' sin tu voto (nuevas o que no contestaste).':'Tus votos quedaron guardados. Mientras llegan los demás puedes proponer categorías, nominar o quitar alguna.'),
+      h('button',{class:'btn alt',onclick:()=>{S.sent=false;render()}},pend?'Votar las que faltan ('+pend+')':'Ver / cambiar mis votos')));
     const hc=hiddenCard();if(hc)app.appendChild(hc);app.appendChild(proposeCard());return}
   const cats=visible(),opts=FRIENDS;
   if(!cats.length)app.appendChild(h('div',{class:'card'},h('p',{class:'mut'},'Todavía no hay categorías. Propón la primera más abajo 👇')));
