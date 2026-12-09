@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Premios de la Posada 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1f1a;--card:#17302a;--card2:#1e3d35;--ink:#f6efe2;--mut:#a9bdb3;--red:#e5484d;--gold:#f5c04a;--green:#3ecf8e;--line:#2c4f45}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#27594a 0,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Fredoka,Inter,sans-serif;margin:0}
+main{max-width:680px;margin:0 auto;padding:20px 16px 120px}
+header{text-align:center;padding:14px 0 6px}
+header .em{font-size:38px;letter-spacing:6px}
+header h1{font-size:32px;color:var(--gold)}
+header p{color:var(--mut);margin:4px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}
+.card h3{font-size:20px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--card2);border:1.5px solid var(--line);color:var(--ink);padding:9px 14px;border-radius:99px;font:500 15px Inter;cursor:pointer}
+.chip.sel{background:var(--green);border-color:var(--green);color:#06251a;font-weight:600}
+select,input{width:100%;background:var(--card2);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:12px;font:16px Inter}
+.btn{background:var(--red);color:#fff;border:0;border-radius:14px;padding:13px 18px;font:600 16px Inter;cursor:pointer;width:100%;margin-top:10px}
+.btn.alt{background:var(--card2);border:1px solid var(--line)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.x{background:none;border:0;color:var(--mut);font-size:18px;cursor:pointer;padding:2px 6px}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.prop{display:flex;gap:8px}
+.prop input:first-child{width:70px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#0c1814ee;border-top:1px solid var(--line);padding:10px 16px}
+.bar>div{max-width:680px;margin:0 auto}
+.prog{height:6px;background:var(--card2);border-radius:9px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--gold)}
+.win{border-color:var(--gold);background:linear-gradient(160deg,#2b3f2a,var(--card))}
+.win .nm{font:700 28px Fredoka;color:var(--gold)}
+.err{color:#ffb4b4}
+.sub{color:var(--mut);font-size:13px;margin:2px 0 0}
+.nom{display:flex;gap:6px;margin-top:10px}
+.nom input{flex:1}
+.nom .btn{width:auto;margin:0;padding:10px 14px}
+.tag{font-size:12px;color:var(--gold);border:1px solid var(--gold);border-radius:99px;padding:1px 8px;margin-left:6px;white-space:nowrap}
+.demo{background:#5a3b12;color:#ffe3b0;padding:8px 12px;border-radius:10px;font-size:13px;margin-top:10px}
+a{color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ========= CONFIGURACIÓN (lo único que hay que editar) ========= */
+
+// Config de Firebase (Configuración del proyecto > Tus apps > Web). Si es null, corre en MODO DEMO.
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAz7VEA46WCjsef25rdSQooiwp8cGHxHaA",
+  authDomain: "posada-premios-2026.firebaseapp.com",
+  projectId: "posada-premios-2026",
+  storageBucket: "posada-premios-2026.firebasestorage.app",
+  messagingSenderId: "1002522387915",
+  appId: "1:1002522387915:web:affbbbab90102707ff424e"
+};
+
+const FRIENDS = ["Renata","Leslie","Diego","Abril","Daniela","Paola","Kim","Isa","Ana","Cesar"];
+
+// PIN del panel del organizador (entra con #admin al final del link).
+const ADMIN_PIN = "1211";
+
+// Una categoría se quita cuando MÁS de la mitad de FRIENDS vota por quitarla.
+const DROP_NEEDED = Math.floor(FRIENDS.length/2)+1;
+
+// Categorías base: [emoji, título, tipo]  tipo: "person" = se vota a una persona; "open" = todos nominan algo específico y luego se vota.
+const BASE_CATEGORIES = [
+  ["😂","El más gracioso","person"],["👗","La más fashion","person"],["🎉","El alma de la fiesta","person"],
+  ["😴","El primero en irse a dormir","person"],["⏰","El que siempre llega tarde","person"],
+  ["👀","El que nunca contesta el grupo pero sí lo ve todo","person"],["✨","Mejor glow up del año","person"],
+  ["🤖","El que vive pegado a su chat de IA","person"],["🍻","El que más aguanta","person"],
+  ["🐈","Gatada del año","open"],["🗣️","Frase del año","open"],["🤡","Oso del año","open"],["🎬","Momento más random del año","open"]
+];
+/* ================================================================ */
+
+const DEMO = !FIREBASE_CONFIG;
+let data;
+if(!DEMO){
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const fs = firebase.firestore(), FV = firebase.firestore.FieldValue;
+  data = {
+    onCats:cb=>fs.collection('categories').onSnapshot(s=>cb(s.docs.map(d=>({id:d.id,...d.data()})))),
+    addCat:c=>fs.collection('categories').add(c),
+    toggleDrop:(id,n,on)=>fs.collection('categories').doc(id).update({drop:on?FV.arrayUnion(n):FV.arrayRemove(n)}),
+    clearDrop:id=>fs.collection('categories').doc(id).update({drop:[]}),
+    onNoms:cb=>fs.collection('noms').onSnapshot(s=>cb(s.docs.map(d=>({id:d.id,...d.data()})))),
+    addNom:o=>fs.collection('noms').add(o),
+    delNom:id=>fs.collection('noms').doc(id).delete(),
+    onVotes:cb=>fs.collection('votes').onSnapshot(s=>cb(s.docs.map(d=>({name:d.id,...d.data()})))),
+    getVote:async n=>{const d=await fs.collection('votes').doc(n).get();return d.exists?d.data():null},
+    saveVote:(n,picks)=>fs.collection('votes').doc(n).set({picks,ts:Date.now()}),
+    onState:cb=>fs.collection('meta').doc('state').onSnapshot(s=>cb(s.exists?s.data():{})),
+    setRevealed:v=>fs.collection('meta').doc('state').set({revealed:v},{merge:true})
+  };
+}else{
+  const K='posada_demo2', L=new Set(), E={cats:[],noms:[],votes:{},state:{}};
+  const get=()=>{try{return Object.assign({},E,JSON.parse(localStorage.getItem(K))||{})}catch(e){return {...E}}};
+  const put=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}L.forEach(f=>f())};
+  const sub=fn=>{const f=()=>fn(get());L.add(f);f()};
+  const uid=()=>'d'+Date.now()+Math.random().toString(36).slice(2,6);
+  data={
+    onCats:cb=>sub(o=>cb(o.cats)),
+    addCat:async c=>{const o=get();o.cats.push({id:uid(),...c});put(o)},
+    toggleDrop:async(id,n,on)=>{const o=get();o.cats.forEach(c=>{if(c.id===id){const d=new Set(c.drop||[]);on?d.add(n):d.delete(n);c.drop=[...d]}});put(o)},
+    clearDrop:async id=>{const o=get();o.cats.forEach(c=>{if(c.id===id)c.drop=[]});put(o)},
+    onNoms:cb=>sub(o=>cb(o.noms)),
+    addNom:async n=>{const o=get();o.noms.push({id:uid(),...n});put(o)},
+    delNom:async id=>{const o=get();o.noms=o.noms.filter(x=>x.id!==id);put(o)},
+    onVotes:cb=>sub(o=>cb(Object.entries(o.votes).map(([name,v])=>({name,...v})))),
+    getVote:async n=>get().votes[n]||null,
+    saveVote:async(n,picks)=>{const o=get();o.votes[n]={picks,ts:Date.now()};put(o)},
+    onState:cb=>sub(o=>cb(o.state)),
+    setRevealed:async v=>{const o=get();o.state.revealed=v;put(o)}
+  };
+}
+
+const S={cats:[],noms:[],votes:[],state:{},name:'',picks:{},sent:false,admin:false,showHidden:false,msg:'',loaded:false,confirmReveal:false,newType:'person'};
+try{S.name=localStorage.getItem('posada_name')||''}catch(e){}
+const app=document.getElementById('app');
+const isHidden=c=>(c.drop||[]).length>=DROP_NEEDED;
+const visible=()=>S.cats.filter(c=>!isHidden(c)).sort((a,b)=>(a.ts||0)-(b.ts||0));
+const hidden=()=>S.cats.filter(isHidden);
+const nomsOf=c=>S.noms.filter(n=>n.catId===c.id).sort((a,b)=>(a.ts||0)-(b.ts||0));
+const label=(c,key)=>{if(c.type!=='open')return key;const n=S.noms.find(x=>x.id===key);return n?n.text:null};
+
+function h(t,a,...k){const e=document.createElement(t);for(const x in (a||{})){if(x==='class')e.className=a[x];else if(x.startsWith('on'))e.addEventListener(x.slice(2),a[x]);else e.setAttribute(x,a[x])}
+  k.flat().forEach(c=>{if(c==null||c===false)return;e.appendChild(typeof c==='object'?c:document.createTextNode(String(c)))});return e}
+
+function tally(){
+  const t={};
+  visible().forEach(c=>t[c.id]={});
+  S.votes.forEach(v=>{for(const cid in (v.picks||{})){if(t[cid]){const k=v.picks[cid];t[cid][k]=(t[cid][k]||0)+1}}});
+  return t;
+}
+function rowsFor(c,t){ // [[texto, votos, extra]]
+  return Object.entries(t[c.id]||{}).map(([k,n])=>{
+    const l=label(c,k);if(l==null)return null;
+    const nm=c.type==='open'?S.noms.find(x=>x.id===k):null;
+    return [l,n,nm&&nm.by?'nominó '+nm.by:''];
+  }).filter(Boolean).sort((a,b)=>b[1]-a[1]);
+}
+
+function render(){
+  const keep=window.scrollY;
+  app.textContent='';
+  app.appendChild(h('header',{},h('div',{class:'em'},'🎄⭐🎁'),h('h1',{},'Premios de la Posada'),h('p',{},'Propón categorías, nomina y vota')));
+  if(DEMO)app.appendChild(h('div',{class:'demo'},'MODO DEMO: aún no está conectada la base de datos, los votos solo se guardan en este navegador.'));
+  if(!S.loaded){app.appendChild(h('p',{class:'mut',style:'text-align:center'},'Cargando…'));return}
+  if(S.admin)renderAdmin();
+  if(S.state.revealed)renderResults();else renderVote();
+  window.scrollTo(0,keep);
+}
+
+function whoCard(){
+  const sel=h('select',{},h('option',{value:''},'Elige tu nombre…'),FRIENDS.map(f=>h('option',{value:f},f)));
+  sel.addEventListener('change',async()=>{if(!sel.value)return;S.name=sel.value;try{localStorage.setItem('posada_name',S.name)}catch(e){}
+    const v=await data.getVote(S.name);if(v){S.picks={...v.picks};S.sent=true}render()});
+  return h('div',{class:'card'},h('h3',{},'¿Quién eres?'),h('p',{class:'mut'},'Así no puedes votar por ti mismo ni quitar categorías por otro.'),sel);
+}
+
+function renderVote(){
+  if(!S.name||!FRIENDS.includes(S.name)){app.appendChild(whoCard());return}
+  app.appendChild(h('p',{class:'mut'},'Votando como '+S.name+' · ',h('a',{href:'#',onclick:e=>{e.preventDefault();S.name='';S.picks={};S.sent=false;try{localStorage.removeItem('posada_name')}catch(x){}render()}},'no soy yo')));
+  if(S.sent){
+    app.appendChild(h('div',{class:'card'},h('h3',{},'¡Listo, '+S.name+'! 🎁'),h('p',{},'Tus votos quedaron guardados. Mientras llegan los demás puedes proponer categorías, nominar o quitar alguna.'),
+      h('button',{class:'btn alt',onclick:()=>{S.sent=false;render()}},'Ver / cambiar mis votos')));
+    app.appendChild(proposeCard());const hc=hiddenCard();if(hc)app.appendChild(hc);return}
+  app.appendChild(proposeCard());
+  const cats=visible(),opts=FRIENDS.filter(f=>f!==S.name);
+  if(!cats.length)app.appendChild(h('div',{class:'card'},h('p',{class:'mut'},'Todavía no hay categorías. Propón la primera arriba 👆')));
+  cats.forEach(c=>app.appendChild(catCard(c,opts)));
+  const hc2=hiddenCard();if(hc2)app.appendChild(hc2);
+  const done=cats.filter(c=>S.picks[c.id]&&label(c,S.picks[c.id])!=null).length,tot=cats.length;
+  const btn=h('button',{class:'btn',style:'margin-top:8px',onclick:async()=>{
+    btn.disabled=true;
+    const clean={};cats.forEach(c=>{if(S.picks[c.id]&&label(c,S.picks[c.id])!=null)clean[c.id]=S.picks[c.id]});
+    try{await data.saveVote(S.name,clean);S.sent=true;S.msg=''}catch(e){S.msg='No se pudo enviar. Intenta otra vez.'}
+    render();window.scrollTo(0,0)}},done<tot?'Faltan '+(tot-done)+' por votar (puedes enviar así)':'Enviar mis votos');
+  if(!done)btn.disabled=true;
+  app.appendChild(h('div',{class:'bar'},h('div',{},h('div',{class:'prog'},h('i',{style:'width:'+(tot?100*done/tot:0)+'%'})),S.msg?h('p',{class:'err'},S.msg):null,btn)));
+}
+
+function catCard(c,opts){
+  const drops=c.drop||[],mine=drops.includes(S.name);
+  const body=h('div',{});
+  if(c.type==='open'){
+    const ns=nomsOf(c);
+    body.appendChild(ns.length?h('div',{class:'chips'},ns.map(n=>h('button',{class:'chip'+(S.picks[c.id]===n.id?' sel':''),onclick:()=>{S.picks[c.id]=n.id;render()}},n.text,n.by===S.name?h('span',{class:'tag',onclick:e=>{e.stopPropagation();data.delNom(n.id)}},'quitar'):null)))
+      :h('p',{class:'mut'},'Nadie ha nominado nada. ¡Sé el primero!'));
+    const inp=h('input',{placeholder:'Nomina algo específico…',maxlength:'90'});
+    const go=async()=>{const t=inp.value.trim();if(!t)return;await data.addNom({catId:c.id,text:t,by:S.name,ts:Date.now()});inp.value=''};
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+    body.appendChild(h('div',{class:'nom'},inp,h('button',{class:'btn alt',onclick:go},'Nominar')));
+  }else{
+    body.appendChild(h('div',{class:'chips'},opts.map(f=>h('button',{class:'chip'+(S.picks[c.id]===f?' sel':''),onclick:()=>{S.picks[c.id]=f;render()}},f))));
+  }
+  return h('div',{class:'card'},
+    h('div',{class:'top'},h('div',{},h('h3',{},c.emoji+' '+c.title),c.type==='open'?h('p',{class:'sub'},'Todos nominan, luego se vota'):null),
+      h('button',{class:'x',style:'font-size:14px;white-space:nowrap;'+(mine?'color:var(--gold)':''),title:'Votar por quitar esta categoría (se quita con '+DROP_NEEDED+' votos)',
+        onclick:()=>data.toggleDrop(c.id,S.name,!mine)},'🗑️ '+drops.length+'/'+DROP_NEEDED)),
+    body);
+}
+
+function proposeCard(){
+  const em=h('input',{placeholder:'😎',maxlength:'4'}),ti=h('input',{placeholder:'Ej: El que más se tarda en contestar',maxlength:'70'});
+  const ty=h('select',{style:'margin-top:8px'},h('option',{value:'person'},'Se vota a una persona'),h('option',{value:'open'},'Todos nominan algo específico (ej. Gatada del año)'));
+  ty.value=S.newType;ty.addEventListener('change',()=>{S.newType=ty.value});
+  const go=async()=>{const t=ti.value.trim();if(!t)return;
+    if(S.cats.some(c=>c.title.toLowerCase()===t.toLowerCase()&&!isHidden(c))){ti.value='';return}
+    await data.addCat({emoji:em.value.trim()||'🏆',title:t,type:ty.value,by:S.name||'',ts:Date.now(),drop:[]});ti.value='';em.value=''};
+  ti.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+  return h('div',{class:'card'},h('h3',{},'➕ Proponer una categoría'),h('div',{class:'prop',style:'margin-top:10px'},em,ti),ty,h('button',{class:'btn alt',onclick:go},'Agregar'));
+}
+
+function hiddenCard(){
+  const hs=hidden();if(!hs.length)return null;
+  const box=h('div',{class:'card'},h('button',{class:'btn alt',style:'margin-top:0',onclick:()=>{S.showHidden=!S.showHidden;render()}},(S.showHidden?'Ocultar':'Ver')+' categorías quitadas por mayoría ('+hs.length+')'));
+  if(S.showHidden)hs.forEach(c=>box.appendChild(h('div',{class:'row'},h('span',{},c.emoji+' '+c.title),
+    h('span',{},(c.drop||[]).includes(S.name)?h('button',{class:'x',style:'font-size:13px',onclick:()=>data.toggleDrop(c.id,S.name,false)},'↩ Retirar mi voto'):null,
+      S.admin?h('button',{class:'x',style:'font-size:13px',onclick:()=>data.clearDrop(c.id)},'Restaurar'):null))));
+  return box;
+}
+
+function renderAdmin(){
+  const t=tally(),n=S.votes.length;
+  const box=h('div',{class:'card',style:'border-color:var(--gold)'},h('h3',{},'🛠 Panel del organizador'),
+    h('p',{class:'mut'},'Han votado '+n+' de '+FRIENDS.length+'. Faltan: '+(FRIENDS.filter(f=>!S.votes.some(v=>v.name===f)).join(', ')||'nadie 🎉')));
+  if(!S.cats.length)box.appendChild(h('button',{class:'btn alt',onclick:async()=>{for(const [e,tt,ty] of BASE_CATEGORIES){await data.addCat({emoji:e,title:tt,type:ty,by:'organizador',ts:Date.now()+Math.random(),drop:[]})}}},'Cargar categorías base'));
+  visible().forEach(c=>{
+    const r=rowsFor(c,t);
+    box.appendChild(h('div',{style:'margin-top:10px'},h('b',{},c.emoji+' '+c.title),
+      r.length?r.map(x=>h('div',{class:'row'},h('span',{},x[0],x[2]?h('span',{class:'mut'},' · '+x[2]):null),h('b',{},x[1]))):h('div',{class:'mut'},'Sin votos')));
+  });
+  box.appendChild(h('button',{class:'btn',onclick:async()=>{
+    if(!S.state.revealed&&!S.confirmReveal){S.confirmReveal=true;render();return}
+    S.confirmReveal=false;await data.setRevealed(!S.state.revealed)}},
+    S.state.revealed?'Ocultar ganadores':(S.confirmReveal?'¿Seguro? Toca otra vez para revelar a TODOS 🥁':'Revelar ganadores 🏆')));
+  app.appendChild(box);
+}
+
+function renderResults(){
+  const t=tally();
+  app.appendChild(h('div',{class:'card'},h('h3',{},'🥁 ¡Y los ganadores son…!'),h('p',{class:'mut'},S.votes.length+' personas votaron')));
+  visible().forEach(c=>{
+    const r=rowsFor(c,t),top=r.length?r.filter(x=>x[1]===r[0][1]):[];
+    app.appendChild(h('div',{class:'card win'},h('h3',{},c.emoji+' '+c.title),
+      top.length?top.map(x=>h('div',{style:'margin-top:6px'},h('div',{class:'nm'},x[0]),h('div',{class:'mut'},x[1]+(x[1]===1?' voto':' votos')+(x[2]?' · '+x[2]:'')+(top.length>1?' · empate':''))))
+      :h('p',{class:'mut'},'Nadie votó aquí')));
+  });
+}
+
+let ready=0,f1=false,f2=false,f3=false,f4=false;
+const tick=()=>{ready++;if(ready>=4)S.loaded=true;render()};
+data.onCats(l=>{S.cats=l;if(!f1){f1=true;tick()}else render()});
+data.onNoms(l=>{S.noms=l;if(!f4){f4=true;tick()}else render()});
+data.onVotes(l=>{S.votes=l;if(!f2){f2=true;tick()}else if(S.admin||S.state.revealed)render()});
+data.onState(s=>{S.state=s||{};if(!f3){f3=true;tick()}else render()});
+if(location.hash==='#admin'){const p=prompt('PIN del organizador');if(p===ADMIN_PIN){S.admin=true}}
+(async()=>{if(S.name){try{const v=await data.getVote(S.name);if(v){S.picks={...v.picks};S.sent=true;render()}}catch(e){}}})();
+setTimeout(()=>{if(!S.loaded){S.loaded=true;render()}},8000);
+render();
+</script>
+</body>
+</html>
